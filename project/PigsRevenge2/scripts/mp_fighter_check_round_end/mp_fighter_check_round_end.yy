@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"mp_fighter_check_round_end",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"mp_fighter_check_round_end",
+  "parent":{
+    "name":"Scripts",
+    "path":"folders/Scripts.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

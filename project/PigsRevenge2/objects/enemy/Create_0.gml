@@ -65,3 +65,34 @@ if (G.quest_id == 2)
     reward *= 0.35;
     reward = ceil(reward);
 }
+mp_net_eid = 0;
+if (G.mp_role == 1 && (G.mp_on || G.mp_cmd == 10))
+{
+    mp_net_eid = G.mp_next_eid;
+    G.mp_next_eid = (G.mp_next_eid + 1) % 65536;
+    if (G.mp_next_eid == 0)
+    {
+        G.mp_next_eid = 1;
+    }
+    my_target = mp_fighter_nearest_alive(x, y);
+    if (my_target != -1)
+    {
+        if (!instance_exists(my_target))
+        {
+            my_target = -1;
+        }
+    }
+    if (my_target != -1)
+    {
+        look_dir = point_direction(x, y, my_target.x, my_target.y);
+    }
+}
+mpc_bn = 0;
+mpc_bx[2] = x;
+mpc_by[2] = y;
+mpc_bt[2] = 0;
+mpc_seen = -1;
+mpc_spr = -1;
+mpc_scale = -1;
+mpc_boss = -1;
+mpc_hp = 255;

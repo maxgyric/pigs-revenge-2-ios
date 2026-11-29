@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"mp_duel_apply_weapon",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"mp_duel_apply_weapon",
+  "parent":{
+    "name":"Scripts",
+    "path":"folders/Scripts.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

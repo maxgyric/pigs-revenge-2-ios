@@ -1,4 +1,17 @@
 function GameInit() {
+    if ((G.mp_role == 1 && G.mp_cmd == 10) || (G.mp_role == 2 && !G.mp_on))
+    {
+        G.battle_kills = 0;
+        G.battle_time = 0;
+        G.battle_money = 0;
+        G.got_medal = 0;
+        G.battle_damage_get = 0;
+        G.check_ach = 1;
+        G.mp_defeat_spawned = 0;
+        G.mp_win_sent = 0;
+        G.mp_lose_t = 0;
+        G.mp_post_battle = 0;
+    }
     if (!game_active)
     {
         var shit = play_level;
@@ -263,5 +276,10 @@ function GameInit() {
         }
         is_win = 0;
         game_active = 1;
+    }
+    view_object[0] = player;
+    if (G.mp_role == 1 && (G.mp_on || G.mp_cmd == 10))
+    {
+        mp_fighter_players_init();
     }
 }

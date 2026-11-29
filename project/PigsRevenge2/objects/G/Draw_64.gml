@@ -1,3 +1,48 @@
+mp_tx_rt0 = -999;
+if (mp_role == 2 && mp_on && mp_me >= 0 && instance_exists(mp_me))
+{
+    mp_tx_rt0 = mp_me.reloading_time;
+}
+if (G.mp_on && G.mp_role == 1 && G.mp_local_slot == 0 && instance_exists(G.mp_me))
+{
+    G.mp_me.mp_pl_rw = G.ready_walk;
+    G.mp_me.mp_pl_dw = G.dir_walk;
+    G.mp_me.mp_pl_wm = G.walk_mag;
+}
+if (G.mp_on && G.mp_overlay && M == 12)
+{
+    draw_set_alpha(0.82);
+    draw_set_color(c_black);
+    draw_rectangle(0, 0, W, H, false);
+    draw_set_alpha(1);
+    draw_set_color(c_white);
+    draw_set_halign(fa_center);
+    draw_set_valign(fa_middle);
+    draw_text_transformed(CW, CH - (35 * A), "БІЙ ТРИВАЄ", 1.2, 1.2, 0);
+    draw_text_transformed(CW, CH + (10 * A), "Повернутися до гри", 0.9, 0.9, 0);
+    draw_rectangle(CW - (170 * A), CH - (5 * A), CW + (170 * A), CH + (55 * A), true);
+    if (mouse_check_button_released(mb_any) && point_in_rectangle(__c_mouse_x(), __c_mouse_y(), CW - (170 * A), CH - (5 * A), CW + (170 * A), CH + (55 * A)))
+    {
+        G.mp_overlay = 0;
+        mouse_clear(mb_any);
+    }
+    draw_text_transformed(CW, CH + (100 * A), "Вийти з гри", 0.9, 0.9, 0);
+    draw_rectangle(CW - (170 * A), CH + (75 * A), CW + (170 * A), CH + (125 * A), true);
+    if (mouse_check_button_released(mb_any) && point_in_rectangle(__c_mouse_x(), __c_mouse_y(), CW - (170 * A), CH + (75 * A), CW + (170 * A), CH + (125 * A)))
+    {
+        G.mp_overlay = 0;
+        G.mp_leave_req = 1;
+        G.mp_cmd = 4;
+        mouse_clear(mb_any);
+    }
+    if (keyboard_check_pressed(vk_escape))
+    {
+        G.mp_overlay = 0;
+    }
+    G.ready_walk = 0;
+    G.ready_shot = 0;
+    exit;
+}
 AllowPress = !adm_open;
 if (!(M == 12 || M == 13))
 {
@@ -924,10 +969,21 @@ if (M == 12 || M == 13)
                     {
                         PS(WPN[current_weapon, 14]);
                     }
-                    with (player)
+                    if (G.mp_on && instance_exists(G.mp_me))
                     {
-                        reloading_time = -1;
-                        show_ammo = -1;
+                        with (G.mp_me)
+                        {
+                            reloading_time = -1;
+                            show_ammo = -1;
+                        }
+                    }
+                    else
+                    {
+                        with (player)
+                        {
+                            reloading_time = -1;
+                            show_ammo = -1;
+                        }
                     }
                 }
             }
@@ -936,8 +992,15 @@ if (M == 12 || M == 13)
         }
         if (BT(W - (30 * A), 30 * A, 31, 7, "", 0.8))
         {
-            V[0] = 13;
-            _Sout = 0.99;
+            if (G.mp_on)
+            {
+                G.mp_overlay = 1;
+            }
+            else
+            {
+                V[0] = 13;
+                _Sout = 0.99;
+            }
         }
         var pX = 180 * A;
         var pX2 = W - (180 * A);
@@ -947,6 +1010,10 @@ if (M == 12 || M == 13)
         if (instance_exists(player) && (current_weapon != 0 && current_weapon != 1 && current_weapon != 2 && current_weapon != 3 && current_weapon != 5 && current_weapon != 6))
         {
             myp = instance_nearest(x, y, player);
+            if (G.mp_on && instance_exists(G.mp_me))
+            {
+                myp = G.mp_me;
+            }
             if (myp.reloading_time < 0 && myp.ammo_in_slot[myp.selected_slot] < G.WPN[G.current_weapon, 5] && myp.show_ammo > 0.5)
             {
                 if (BT(330 * A, H - (80 * A), 46, 4, L[37], 0.6))
@@ -960,52 +1027,186 @@ if (M == 12 || M == 13)
             var prev_a = draw_get_alpha();
             var prev_c = draw_get_color();
             myp = instance_nearest(0, 0, player);
+            var _mp_flash_target = myp;
+            if (G.mp_on && instance_exists(G.mp_me))
+            {
+                _mp_flash_target = G.mp_me;
+            }
+            myp = _mp_flash_target;
             CS(255, _S * 0.75 * clamp((myp.immune / 60) - 0.5, 0, 1));
             draw_rectangle(0, 0, W, H, false);
             CS(prev_c, prev_a);
         }
         var min_sc = 40 * A;
         var max_sc = 100 * A;
-        if (control_type_walk == 0)
+        if (ctl_new && control_type_walk == 0 && os_type != os_windows)
         {
+            var _cwu = max(A, H / 778);
+            var _cwR = ctl_R * _cwu;
+            var _cwdz = ctl_dz_walk * _cwu;
+            var _cwtop = max(80 * A, (4 * A) + max(56, 50 * A) + (8 * A));
+            var _cwi = 0;
+            var _cwx = 0;
+            var _cwy = 0;
+            var _cwd = 0;
+            var _cwdir = 0;
+            var _cwok = 0;
+            var _cwa = 0.45;
             if (!ready_walk)
             {
-                with (player)
+                if (G.mp_on && instance_exists(G.mp_me))
                 {
-                    speed *= 0.8;
+                    with (G.mp_me)
+                    {
+                        speed *= 0.8;
+                    }
+                }
+                else
+                {
+                    with (player)
+                    {
+                        speed *= 0.8;
+                    }
                 }
             }
-            for (var i = 0; i < 4; i++)
+            if (device_walk == -1 && !cutscene_show)
             {
-                draw_sprite_ext(__S(76), 0, pX, pY, sc0, sc0, 90 * i, c_white, _S);
+                for (_cwi = 0; _cwi < 4; _cwi += 1)
+                {
+                    if (_cwi != device_shot && device_mouse_check_button_pressed(_cwi, mb_any))
+                    {
+                        _cwx = device_mouse_x_to_gui(_cwi);
+                        _cwy = device_mouse_y_to_gui(_cwi);
+                        _cwok = _cwx < (ctl_walk_zone * W) && _cwy > _cwtop;
+                        if (_cwx < (90 * A) && _cwy < (360 * A))
+                        {
+                            _cwok = 0;
+                        }
+                        if (point_distance(330 * A, H - (80 * A), _cwx, _cwy) < (40 * A) || (abs(_cwx - (330 * A)) < (60 * A) && _cwy > (H - (50 * A)) && _cwy < (H - (25 * A))))
+                        {
+                            _cwok = 0;
+                        }
+                        if (_cwok)
+                        {
+                            device_walk = _cwi;
+                            ctl_wbx = clamp(_cwx, _cwR + 8, W - _cwR - 8);
+                            ctl_wby = clamp(_cwy, _cwtop + _cwR, H - _cwR - 8);
+                            break;
+                        }
+                    }
+                }
             }
-            for (var i = 0; i < 4; i++)
+            if (device_walk != -1)
             {
-                if (device_mouse_check_button(i, mb_any) && !device_mouse_check_button_pressed(i, mb_any))
+                if (!device_mouse_check_button(device_walk, mb_any))
                 {
-                    continue;
-                }
-                if (point_distance(pX, pY, device_mouse_x_to_gui(i), device_mouse_y_to_gui(i)) < max_sc && device_mouse_check_button_pressed(i, mb_any))
-                {
-                    device_walk = i;
+                    device_walk = -1;
                 }
             }
+            ready_walk = 0;
+            walk_mag = 0;
+            if (device_walk != -1)
+            {
+                _cwa = 1;
+                _cwx = device_mouse_x_to_gui(device_walk);
+                _cwy = device_mouse_y_to_gui(device_walk);
+                _cwd = point_distance(ctl_wbx, ctl_wby, _cwx, _cwy);
+                _cwdir = point_direction(ctl_wbx, ctl_wby, _cwx, _cwy);
+                if (_cwd > _cwR)
+                {
+                    ctl_wbx = _cwx - lengthdir_x(_cwR, _cwdir);
+                    ctl_wby = _cwy - lengthdir_y(_cwR, _cwdir);
+                    _cwd = _cwR;
+                }
+                ctl_wsx = ctl_wbx + lengthdir_x(_cwd, _cwdir);
+                ctl_wsy = ctl_wby + lengthdir_y(_cwd, _cwdir);
+                if (_cwd > _cwdz)
+                {
+                    ready_walk = 1;
+                    dir_walk = _cwdir;
+                    walk_mag = ctl_min_speed + ((1 - ctl_min_speed) * clamp((_cwd - _cwdz) / max(1, _cwR - _cwdz), 0, 1));
+                }
+            }
+            else
+            {
+                if (ctl_wbx == 0 && ctl_wby == 0)
+                {
+                    ctl_wbx = pX;
+                    ctl_wby = pY;
+                }
+                ctl_wbx = lerp(ctl_wbx, pX, 0.3);
+                ctl_wby = lerp(ctl_wby, pY, 0.3);
+                ctl_wsx = ctl_wbx;
+                ctl_wsy = ctl_wby;
+            }
+            draw_set_colour(c_black);
+            draw_set_alpha(0.25 * _cwa * _S);
+            draw_circle(ctl_wbx, ctl_wby, _cwR, 0);
+            draw_set_colour(c_white);
+            draw_set_alpha(0.55 * _cwa * _S);
+            draw_circle(ctl_wbx, ctl_wby, _cwR, 1);
+            draw_circle(ctl_wbx, ctl_wby, _cwR - 1, 1);
+            draw_set_alpha(0.65 * _cwa * _S);
+            draw_circle(ctl_wsx, ctl_wsy, _cwR * 0.42, 0);
+            draw_set_colour(c_black);
+            draw_set_alpha(0.35 * _cwa * _S);
+            draw_circle(ctl_wsx, ctl_wsy, _cwR * 0.42, 1);
+            draw_set_colour(c_white);
+            draw_set_alpha(1);
         }
-        if (device_walk != -1)
+        else
         {
-            if (point_distance(pX, pY, device_mouse_x_to_gui(device_walk), device_mouse_y_to_gui(device_walk)) > min_sc)
+            if (control_type_walk == 0)
             {
-                ready_walk = 1;
-                dir_walk = point_direction(pX, pY, device_mouse_x_to_gui(device_walk), device_mouse_y_to_gui(device_walk));
+                if (!ready_walk)
+                {
+                    if (G.mp_on && instance_exists(G.mp_me))
+                    {
+                        with (G.mp_me)
+                        {
+                            speed *= 0.8;
+                        }
+                    }
+                    else
+                    {
+                        with (player)
+                        {
+                            speed *= 0.8;
+                        }
+                    }
+                }
+                for (var i = 0; i < 4; i++)
+                {
+                    draw_sprite_ext(__S(76), 0, pX, pY, sc0, sc0, 90 * i, c_white, _S);
+                }
+                for (var i = 0; i < 4; i++)
+                {
+                    if (device_mouse_check_button(i, mb_any) && !device_mouse_check_button_pressed(i, mb_any))
+                    {
+                        continue;
+                    }
+                    if (point_distance(pX, pY, device_mouse_x_to_gui(i), device_mouse_y_to_gui(i)) < max_sc && device_mouse_check_button_pressed(i, mb_any))
+                    {
+                        device_walk = i;
+                    }
+                }
+            }
+            if (device_walk != -1)
+            {
+                if (point_distance(pX, pY, device_mouse_x_to_gui(device_walk), device_mouse_y_to_gui(device_walk)) > min_sc)
+                {
+                    ready_walk = 1;
+                    dir_walk = point_direction(pX, pY, device_mouse_x_to_gui(device_walk), device_mouse_y_to_gui(device_walk));
+                }
+                else
+                {
+                    ready_walk = 0;
+                }
             }
             else
             {
                 ready_walk = 0;
             }
-        }
-        else
-        {
-            ready_walk = 0;
         }
         if (control_type_walk == 1)
         {
@@ -1027,7 +1228,12 @@ if (M == 12 || M == 13)
             }
             if (!keyboard_check(ord("W")) && !keyboard_check(ord("S")) && !keyboard_check(ord("A")) && !keyboard_check(ord("D")) && !keyboard_check(ord("E")) && !keyboard_check(ord("Q")) && !keyboard_check(ord("C")) && !keyboard_check(ord("Z")))
             {
-                with (player)
+                var _mp_brake_target = 9;
+                if (G.mp_on && instance_exists(G.mp_me))
+                {
+                    _mp_brake_target = G.mp_me;
+                }
+                with (_mp_brake_target)
                 {
                     speed *= 0.8;
                 }
@@ -1044,16 +1250,38 @@ if (M == 12 || M == 13)
         if (control_type_walk == 2)
         {
             draw_sprite_ext(__S(78), 0, pX, pY, sc0, sc0, 0, c_white, _S);
-            with (player)
+            if (G.mp_on && instance_exists(G.mp_me))
             {
-                if (abs(device_get_tilt_y()) >= 0.2 || abs(-0.5 + clamp(device_get_tilt_z(), 0, 1)) > 0.35)
+                with (G.mp_me)
                 {
-                    motion_add(90, (-0.5 + clamp(device_get_tilt_z(), 0, 1)) * 4);
-                    motion_add(0, device_get_tilt_y() * 4);
+                    if (mp_downed)
+                    {
+                        speed = 0;
+                    }
+                    else if (abs(device_get_tilt_y()) >= 0.2 || abs(-0.5 + clamp(device_get_tilt_z(), 0, 1)) > 0.35)
+                    {
+                        motion_add(90, (-0.5 + clamp(device_get_tilt_z(), 0, 1)) * 4);
+                        motion_add(0, device_get_tilt_y() * 4);
+                    }
+                    else
+                    {
+                        speed *= 0.8;
+                    }
                 }
-                else
+            }
+            else
+            {
+                with (player)
                 {
-                    speed *= 0.8;
+                    if (abs(device_get_tilt_y()) >= 0.2 || abs(-0.5 + clamp(device_get_tilt_z(), 0, 1)) > 0.35)
+                    {
+                        motion_add(90, (-0.5 + clamp(device_get_tilt_z(), 0, 1)) * 4);
+                        motion_add(0, device_get_tilt_y() * 4);
+                    }
+                    else
+                    {
+                        speed *= 0.8;
+                    }
                 }
             }
         }
@@ -1062,40 +1290,238 @@ if (M == 12 || M == 13)
             device_walk = -1;
             ready_walk = 0;
         }
-        if (control_type_shot == 0)
+        if (ctl_new && control_type_shot == 0 && os_type != os_windows)
         {
-            for (var i = 0; i < 2; i++)
+            var _csu = max(A, H / 778);
+            var _csR = ctl_R * _csu;
+            var _csdz = ctl_dz_shot * _csu;
+            var _cstop = max(80 * A, (4 * A) + max(56, 50 * A) + (8 * A));
+            var _csi = 0;
+            var _csx = 0;
+            var _csy = 0;
+            var _csd = 0;
+            var _csdir = 0;
+            var _csok = 0;
+            var _csa = 0.45;
+            var _cspx = 0;
+            var _cspy = 0;
+            var _csbest = -4;
+            var _csbv = 0;
+            var _csang = 0;
+            var _csdf = 0;
+            var _csgx = 0;
+            var _csgy = 0;
+            var _csvx1 = camera_get_view_x(view_camera[0]);
+            var _csvy1 = camera_get_view_y(view_camera[0]);
+            var _csvx2 = camera_get_view_x(view_camera[0]) + camera_get_view_width(view_camera[0]);
+            var _csvy2 = camera_get_view_y(view_camera[0]) + camera_get_view_height(view_camera[0]);
+            var _csmyp = -4;
+            if (instance_exists(player))
             {
-                draw_sprite_ext(__S(75), 0, pX2, pY, sc0, sc0, (i * 180) + 10, c_white, _S);
-                draw_sprite_ext(__S(75), 0, pX2, pY, -sc0, sc0, (i * 180) + 10, c_white, _S);
+                _csmyp = instance_nearest(0, 0, player);
+                if (G.mp_on && instance_exists(G.mp_me))
+                {
+                    _csmyp = G.mp_me;
+                }
+                _cspx = _csmyp.x;
+                _cspy = _csmyp.y - 20;
             }
-            for (var i = 0; i < 4; i++)
+            if (device_shot == -1 && !cutscene_show)
             {
-                if (device_mouse_check_button(i, mb_any) && !device_mouse_check_button_pressed(i, mb_any))
+                for (_csi = 0; _csi < 4; _csi += 1)
                 {
-                    continue;
-                }
-                if (point_distance(pX2, pY, device_mouse_x_to_gui(i), device_mouse_y_to_gui(i)) < max_sc && device_mouse_check_button_pressed(i, mb_any))
-                {
-                    device_shot = i;
+                    if (_csi != device_walk && device_mouse_check_button_pressed(_csi, mb_any))
+                    {
+                        _csx = device_mouse_x_to_gui(_csi);
+                        _csy = device_mouse_y_to_gui(_csi);
+                        _csok = _csx >= (ctl_shot_zone * W) && _csy > _cstop;
+                        if (point_distance(330 * A, H - (80 * A), _csx, _csy) < (40 * A))
+                        {
+                            _csok = 0;
+                        }
+                        if (_csok)
+                        {
+                            device_shot = _csi;
+                            ctl_sbx = clamp(_csx, _csR + 8, W - _csR - 8);
+                            ctl_sby = clamp(_csy, _cstop + _csR, H - _csR - 8);
+                            ctl_s_px = _csx;
+                            ctl_s_py = _csy;
+                            ctl_s_t0 = current_time;
+                            ctl_s_moved = 0;
+                            break;
+                        }
+                    }
                 }
             }
+            ready_shot = 0;
+            ctl_aiming = 0;
+            if (device_shot != -1)
+            {
+                if (!device_mouse_check_button(device_shot, mb_any))
+                {
+                    if (!ctl_s_moved && (current_time - ctl_s_t0) < ctl_tap_ms && _csmyp != -4)
+                    {
+                        _csbest = -4;
+                        _csbv = 99999999;
+                        with (enemy)
+                        {
+                            if (point_in_rectangle(x, y, _csvx1, _csvy1, _csvx2, _csvy2))
+                            {
+                                if (point_distance(_cspx, _cspy, x, y) < _csbv)
+                                {
+                                    _csbv = point_distance(_cspx, _cspy, x, y);
+                                    _csbest = id;
+                                }
+                            }
+                        }
+                        if (_csbest != -4)
+                        {
+                            ctl_burst_target = _csbest;
+                            ctl_burst_end = current_time + ctl_burst_ms;
+                        }
+                    }
+                    device_shot = -1;
+                }
+                else
+                {
+                    _csa = 1;
+                    _csx = device_mouse_x_to_gui(device_shot);
+                    _csy = device_mouse_y_to_gui(device_shot);
+                    if (point_distance(ctl_s_px, ctl_s_py, _csx, _csy) > (ctl_tap_move * _csu))
+                    {
+                        ctl_s_moved = 1;
+                    }
+                    _csd = point_distance(ctl_sbx, ctl_sby, _csx, _csy);
+                    _csdir = point_direction(ctl_sbx, ctl_sby, _csx, _csy);
+                    if (_csd > _csR)
+                    {
+                        ctl_sbx = _csx - lengthdir_x(_csR, _csdir);
+                        ctl_sby = _csy - lengthdir_y(_csR, _csdir);
+                        _csd = _csR;
+                    }
+                    ctl_ssx = ctl_sbx + lengthdir_x(_csd, _csdir);
+                    ctl_ssy = ctl_sby + lengthdir_y(_csd, _csdir);
+                    if (_csd > _csdz)
+                    {
+                        ctl_s_moved = 1;
+                        ctl_burst_end = 0;
+                        if (ctl_assist && _csmyp != -4)
+                        {
+                            _csbest = -4;
+                            _csbv = ctl_assist_deg;
+                            with (enemy)
+                            {
+                                if (point_in_rectangle(x, y, _csvx1, _csvy1, _csvx2, _csvy2))
+                                {
+                                    _csang = point_direction(_cspx, _cspy, x, y - sh);
+                                    _csdf = abs((((_csang - _csdir) + 540) % 360) - 180);
+                                    if (_csdf <= _csbv)
+                                    {
+                                        _csbv = _csdf;
+                                        _csbest = id;
+                                    }
+                                }
+                            }
+                            if (_csbest != -4)
+                            {
+                                _csang = point_direction(_cspx, _cspy, _csbest.x, _csbest.y - _csbest.sh);
+                                _csdir = _csdir + (((((_csang - _csdir) + 540) % 360) - 180) * ctl_assist_pull);
+                            }
+                        }
+                        dir_shot = _csdir;
+                        ready_shot = 1;
+                        ctl_aiming = 1;
+                    }
+                }
+            }
+            if (device_shot == -1)
+            {
+                if (ctl_sbx == 0 && ctl_sby == 0)
+                {
+                    ctl_sbx = pX2;
+                    ctl_sby = pY;
+                }
+                ctl_sbx = lerp(ctl_sbx, pX2, 0.3);
+                ctl_sby = lerp(ctl_sby, pY, 0.3);
+                ctl_ssx = ctl_sbx;
+                ctl_ssy = ctl_sby;
+            }
+            if (!ctl_aiming && current_time < ctl_burst_end)
+            {
+                if (instance_exists(ctl_burst_target) && _csmyp != -4)
+                {
+                    dir_shot = point_direction(_cspx, _cspy, ctl_burst_target.x, ctl_burst_target.y - ctl_burst_target.sh);
+                    ready_shot = 1;
+                    ctl_aiming = 1;
+                }
+                else
+                {
+                    ctl_burst_end = 0;
+                }
+            }
+            if (ctl_aiming && _csmyp != -4)
+            {
+                _csgx = (_cspx - camera_get_view_x(view_camera[0])) * (W / camera_get_view_width(view_camera[0]));
+                _csgy = (_cspy - camera_get_view_y(view_camera[0])) * (H / camera_get_view_height(view_camera[0]));
+                draw_set_colour(make_color_rgb(255, 80, 60));
+                draw_set_alpha(0.45 * _S);
+                draw_line_width(_csgx + lengthdir_x(_csR * 0.5, dir_shot), _csgy + lengthdir_y(_csR * 0.5, dir_shot), _csgx + lengthdir_x(_csR * 2.6, dir_shot), _csgy + lengthdir_y(_csR * 2.6, dir_shot), max(2, _csu * 3));
+                draw_triangle(_csgx + lengthdir_x(_csR * 3, dir_shot), _csgy + lengthdir_y(_csR * 3, dir_shot), _csgx + lengthdir_x(_csR * 2.5, dir_shot + 8), _csgy + lengthdir_y(_csR * 2.5, dir_shot + 8), _csgx + lengthdir_x(_csR * 2.5, dir_shot - 8), _csgy + lengthdir_y(_csR * 2.5, dir_shot - 8), 0);
+            }
+            draw_set_colour(make_color_rgb(60, 0, 0));
+            draw_set_alpha(0.25 * _csa * _S);
+            draw_circle(ctl_sbx, ctl_sby, _csR, 0);
+            draw_set_colour(make_color_rgb(255, 120, 100));
+            draw_set_alpha(0.55 * _csa * _S);
+            draw_circle(ctl_sbx, ctl_sby, _csR, 1);
+            draw_circle(ctl_sbx, ctl_sby, _csR - 1, 1);
+            draw_set_colour(c_white);
+            draw_set_alpha(0.65 * _csa * _S);
+            draw_circle(ctl_ssx, ctl_ssy, _csR * 0.42, 0);
+            draw_set_colour(make_color_rgb(200, 40, 30));
+            draw_set_alpha(0.8 * _csa * _S);
+            draw_line_width(ctl_ssx - (_csR * 0.25), ctl_ssy, ctl_ssx + (_csR * 0.25), ctl_ssy, 2);
+            draw_line_width(ctl_ssx, ctl_ssy - (_csR * 0.25), ctl_ssx, ctl_ssy + (_csR * 0.25), 2);
+            draw_set_colour(c_white);
+            draw_set_alpha(1);
         }
-        if (device_shot != -1)
+        else
         {
-            if (point_distance(pX2, pY, device_mouse_x_to_gui(device_shot), device_mouse_y_to_gui(device_shot)) > min_sc)
+            if (control_type_shot == 0)
             {
-                ready_shot = 1;
-                dir_shot = point_direction(pX2, pY, device_mouse_x_to_gui(device_shot), device_mouse_y_to_gui(device_shot));
+                for (var i = 0; i < 2; i++)
+                {
+                    draw_sprite_ext(__S(75), 0, pX2, pY, sc0, sc0, (i * 180) + 10, c_white, _S);
+                    draw_sprite_ext(__S(75), 0, pX2, pY, -sc0, sc0, (i * 180) + 10, c_white, _S);
+                }
+                for (var i = 0; i < 4; i++)
+                {
+                    if (device_mouse_check_button(i, mb_any) && !device_mouse_check_button_pressed(i, mb_any))
+                    {
+                        continue;
+                    }
+                    if (point_distance(pX2, pY, device_mouse_x_to_gui(i), device_mouse_y_to_gui(i)) < max_sc && device_mouse_check_button_pressed(i, mb_any))
+                    {
+                        device_shot = i;
+                    }
+                }
+            }
+            if (device_shot != -1)
+            {
+                if (point_distance(pX2, pY, device_mouse_x_to_gui(device_shot), device_mouse_y_to_gui(device_shot)) > min_sc)
+                {
+                    ready_shot = 1;
+                    dir_shot = point_direction(pX2, pY, device_mouse_x_to_gui(device_shot), device_mouse_y_to_gui(device_shot));
+                }
+                else
+                {
+                    ready_shot = 0;
+                }
             }
             else
             {
                 ready_shot = 0;
             }
-        }
-        else
-        {
-            ready_shot = 0;
         }
         if (control_type_shot == 1)
         {
@@ -1115,6 +1541,10 @@ if (M == 12 || M == 13)
             if (instance_exists(player))
             {
                 myplayer = instance_nearest(0, 0, player);
+                if (G.mp_on && instance_exists(G.mp_me))
+                {
+                    myplayer = G.mp_me;
+                }
                 if (device_shot != -1)
                 {
                     dir_shot = point_direction(myplayer.x, myplayer.y, device_mouse_x(device_shot), device_mouse_y(device_shot));
@@ -1133,6 +1563,10 @@ if (M == 12 || M == 13)
         if (instance_exists(player))
         {
             myplayer = instance_nearest(0, 0, player);
+            if (G.mp_on && instance_exists(G.mp_me))
+            {
+                myplayer = G.mp_me;
+            }
             for (var i = 0; i < myplayer.hp; i++)
             {
                 draw_sprite_ext(__S(45), 0, (35 * A) + (i * 60 * A), 30 * A, A, A, 0, c_white, _S);
@@ -1626,7 +2060,9 @@ var _ashow = 0;
 var _aalpha = 0.75;
 var _apad = max(8, 10 * A);
 var _atop = max(64, 64 * A);
-var _arows = 8;
+var _arows = 9;
+var _an = 18;
+var _aid = 0;
 var _acols = 2;
 var _abh2 = 0;
 var _abw2 = 0;
@@ -1695,7 +2131,7 @@ if (!adm_open)
             adm_reset = 0;
             _arel = 0;
             mouse_clear(mb_any);
-            if (M == 12)
+            if (M == 12 && !G.mp_on)
             {
                 NextMenu(13);
             }
@@ -1709,11 +2145,16 @@ else if (keyboard_check_pressed(vk_f1))
 }
 if (adm_open)
 {
-    while (_arows > 4 && (((H - _atop - _apad) / _arows) - _apad) < 64)
+    if (adm_has_mp)
     {
-        _arows -= 2;
+        _an = 22;
+        _arows = 11;
     }
-    _acols = ceil(16 / _arows);
+    while (_arows > 3 && (((H - _atop - _apad) / _arows) - _apad) < 64)
+    {
+        _arows -= 1;
+    }
+    _acols = ceil(_an / _arows);
     _abh2 = clamp(((H - _atop - _apad) / _arows) - _apad, 64, 130);
     _abw2 = (W - (_apad * (_acols + 1))) / _acols;
     if (room_speed == 15)
@@ -1742,7 +2183,7 @@ if (adm_open)
     {
         draw_text_transformed((W * 3) / 4, _atop / 2, "гроші " + string(money) + "  рівень героя " + string(hero_level), _ats * 0.6, _ats * 0.6, 0);
     }
-    for (_ai = 0; _ai < 16; _ai += 1)
+    for (_ai = 0; _ai < _an; _ai += 1)
     {
         _acol = _ai div _arows;
         _arow = _ai % _arows;
@@ -1754,7 +2195,12 @@ if (adm_open)
         _aon = -1;
         _aen = 1;
         _aclr = make_color_rgb(45, 80, 150);
-        switch (_ai)
+        _aid = _ai;
+        if (_ai == (_an - 1))
+        {
+            _aid = 99;
+        }
+        switch (_aid)
         {
             case 0:
                 _alab = "Нескінченні гроші";
@@ -1818,6 +2264,54 @@ if (adm_open)
                 _aen = !game_active;
                 break;
             case 15:
+                _alab = "Нове керування";
+                if (adm_has_ctl)
+                {
+                    _aon = ctl_new;
+                }
+                else
+                {
+                    _alab = "Нове керування: нема в збірці";
+                    _aen = 0;
+                }
+                break;
+            case 16:
+                _alab = "Аім-асист";
+                if (adm_has_ctl)
+                {
+                    _aon = ctl_assist;
+                }
+                else
+                {
+                    _alab = "Аім-асист: нема в збірці";
+                    _aen = 0;
+                }
+                break;
+            case 17:
+                _alab = "MP: створити гру (хост)";
+                if (mp_state == 1)
+                {
+                    _alab = "MP: хост активний";
+                }
+                _aclr = make_color_rgb(120, 70, 150);
+                break;
+            case 18:
+                _alab = "MP: пошук хостів у мережі";
+                if (mp_found_n > 0)
+                {
+                    _alab = "MP: підключитись до " + mp_found_ip[0];
+                }
+                _aclr = make_color_rgb(120, 70, 150);
+                break;
+            case 19:
+                _alab = "MP: IP вручну (" + mp_ip + ")";
+                _aclr = make_color_rgb(120, 70, 150);
+                break;
+            case 20:
+                _alab = "MP: зупинити";
+                _aclr = make_color_rgb(90, 60, 100);
+                break;
+            case 99:
                 _alab = "Закрити";
                 _aclr = make_color_rgb(90, 90, 90);
                 break;
@@ -1911,7 +2405,7 @@ if (adm_open)
             draw_set_alpha(1);
             if (_aen && _arel && point_in_rectangle(_amx, _amy, _ax1, _ay1, _ax2, _ay2))
             {
-                _ahit = _ai;
+                _ahit = _aid;
             }
         }
     }
@@ -2140,6 +2634,49 @@ if (adm_open)
             }
             break;
         case 15:
+            ctl_new = !ctl_new;
+            device_walk = -1;
+            device_shot = -1;
+            ready_walk = 0;
+            ready_shot = 0;
+            ini_open("S");
+            ini_write_real("_", "gurt_ctl_new", ctl_new);
+            ini_close();
+            if (ctl_new)
+            {
+                adm_msg = "Нове керування (плаваючі джойстики)";
+            }
+            else
+            {
+                adm_msg = "Оригінальне керування";
+            }
+            break;
+        case 16:
+            ctl_assist = !ctl_assist;
+            ini_open("S");
+            ini_write_real("_", "gurt_ctl_assist", ctl_assist);
+            ini_close();
+            break;
+        case 17:
+            mp_cmd = 1;
+            break;
+        case 18:
+            if (mp_found_n > 0)
+            {
+                mp_cmd = 5;
+            }
+            else
+            {
+                mp_cmd = 2;
+            }
+            break;
+        case 19:
+            mp_cmd = 3;
+            break;
+        case 20:
+            mp_cmd = 4;
+            break;
+        case 99:
             adm_open = 0;
             break;
     }
@@ -2159,7 +2696,459 @@ if (adm_fps)
     draw_set_colour(c_yellow);
     draw_text_transformed(8, H - (17 * A) - 6, _alab, 0.7 * A, 0.7 * A, 0);
 }
+if (room_speed != 30 && !adm_open && M == 12)
+{
+    _alab = "ШВИДКІСТЬ x2";
+    if (room_speed == 15)
+    {
+        _alab = "ШВИДКІСТЬ x0.5";
+    }
+    draw_set_halign(fa_center);
+    draw_set_colour(c_red);
+    draw_text_transformed(W / 2, 80 * A, _alab, 0.8 * A, 0.8 * A, 0);
+}
 draw_set_colour(c_white);
 draw_set_alpha(1);
 draw_set_halign(fa_center);
 draw_set_valign(fa_middle);
+if (mp_role == 2 && mp_on && mp_tx_rt0 != -999 && mp_me >= 0 && instance_exists(mp_me))
+{
+    if (mp_tx_rt0 < 0 && mp_me.reloading_time >= 0 && current_weapon >= 0 && mp_me.reloading_time == WPN[current_weapon, 7])
+    {
+        mp_tx_reload = 1;
+    }
+}
+if (mp_role == 1)
+{
+    mp_net_flush();
+}
+if (mp_state != 0 || mp_status != "MP вимкнено")
+{
+    draw_set_font(F0);
+    draw_set_halign(fa_center);
+    draw_set_valign(fa_middle);
+    draw_set_colour(c_aqua);
+    draw_set_alpha(0.9);
+    draw_text_transformed(W / 2, H - 12, "MP: " + mp_status + ((mp_rtt >= 0) ? (" | " + string(round(mp_rtt)) + " мс") : ""), 0.8, 0.8, 0);
+    draw_set_alpha(1);
+    draw_set_colour(c_white);
+}
+if (G.mp_duel_on)
+{
+    mp_duel_draw();
+}
+var _mpui_draw64 = 0;
+var _s = max(0.4, A);
+var _x1 = 0;
+var _y1 = 0;
+var _x2 = 0;
+var _y2 = 0;
+var _bh = 0;
+var _bw = 0;
+var _i = 0;
+var _n = 0;
+var _v = 0;
+var _me = 0;
+var _other = 0;
+var _head = 0;
+var _cx = 0;
+var _cy = 0;
+var _sc = 0;
+var _col = 0;
+var _lab = "";
+var _modal = 0;
+var _en = 0;
+var _peer = 0;
+draw_set_font(F0);
+draw_set_alpha(1);
+if (M == mp_ui_main_menu)
+{
+    mp_ui_input_ok = _S > 0.5 && _Sout == 1 && AllowPress && !cutscene_show && trans_type == 0;
+    mp_ui_tap = mp_ui_input_ok && mouse_check_button_released(mb_any);
+    _cx = 620 * A;
+    _cy = CH + (80 * A);
+    _sc = 1.45 * A;
+    _x1 = _cx - (55 * A);
+    _x2 = _cx + (55 * A);
+    _y1 = _cy - (55 * A);
+    _y2 = _cy + (55 * A);
+    if (mp_ui_input_ok && mouse_check_button(mb_any) && __c_mouse_x() >= _x1 && __c_mouse_x() <= _x2 && __c_mouse_y() >= _y1 && __c_mouse_y() <= _y2)
+    {
+        _sc *= 0.94;
+    }
+    draw_sprite_ext(__S(31), 1, _cx, _cy, _sc, _sc, 0, c_white, _S);
+    DT(_cx, _cy + (62 * A), "Мультиплеєр", 0.65);
+    if (mp_ui_tap && __c_mouse_x() >= _x1 && __c_mouse_x() <= _x2 && __c_mouse_y() >= _y1 && __c_mouse_y() <= _y2)
+    {
+        mp_ui_tap = 0;
+        mouse_clear(mb_any);
+        PS(1);
+        mp_ui_goto(mp_ui_menu);
+    }
+}
+if (M == mp_ui_menu || M == mp_ui_lobby)
+{
+    if (F == 0)
+    {
+        if (_Sout == 1)
+        {
+            V[0] = M;
+        }
+        V[1] = 0;
+        V[2] = 0;
+        V[3] = 0;
+        V[4] = 0;
+        if (M == mp_ui_lobby && mp_role == 1)
+        {
+            mp_ui_lvl_max = mp_ui_level_max();
+        }
+    }
+    mp_ui_input_ok = _S > 0.5 && _Sout == 1 && AllowPress && !cutscene_show && trans_type == 0;
+    mp_ui_tap = mp_ui_input_ok && mouse_check_button_released(mb_any);
+    draw_set_colour(c_black);
+    draw_rectangle(0, 0, W, H, false);
+    draw_set_colour(make_color_rgb(125, 22, 18));
+    draw_rectangle(10 * _s, 10 * _s, W - (10 * _s), H - (10 * _s), false);
+    draw_set_colour(make_color_rgb(247, 190, 62));
+    draw_rectangle(10 * _s, 10 * _s, W - (10 * _s), H - (10 * _s), true);
+    draw_set_colour(make_color_rgb(14, 10, 12));
+    draw_rectangle(14 * _s, 14 * _s, W - (14 * _s), H - (14 * _s), false);
+    draw_set_colour(c_white);
+    _modal = mp_ui_notice != "" || mp_ui_phase == 2 || mp_ui_phase == 4;
+    _en = !_modal;
+    _bh = clamp(H * 0.112, 60, 86);
+    if (M == mp_ui_menu)
+    {
+        mp_ui_text(W / 2, H * 0.085, "МУЛЬТИПЛЕЄР", 1.05 * _s, 65535, W - 60);
+        _x1 = 52 * _s;
+        _x2 = W - (52 * _s);
+        _y1 = H * 0.16;
+        if (mp_ui_btn(_x1, _y1, _x2, _y1 + _bh, make_color_rgb(45, 122, 57), "Створити гру", 0.95 * _s, _en))
+        {
+            if (mp_ui_cmd(1, 0))
+            {
+                mp_ui_phase = 4;
+                mp_ui_info = "";
+            }
+        }
+        _y1 += (_bh + (10 * _s));
+        if (mp_ui_btn(_x1, _y1, _x2, _y1 + _bh, make_color_rgb(40, 83, 150), "Знайти гру в цій Wi-Fi мережі", 0.9 * _s, _en))
+        {
+            if (mp_ui_cmd(2, 0))
+            {
+                mp_ui_info = "Шукаємо ігри... Якщо нічого не з'явиться, підключіться за IP.";
+                mp_ui_info_t = current_time;
+            }
+        }
+        _y1 += (_bh + (10 * _s));
+        _n = min(mp_found_n, 2);
+        _bw = clamp(H * 0.095, 56, 72);
+        if (_n == 0)
+        {
+            draw_set_colour(make_color_rgb(30, 30, 36));
+            draw_rectangle(_x1, _y1, _x2, _y1 + _bw, false);
+            draw_set_colour(make_color_rgb(90, 90, 100));
+            draw_rectangle(_x1, _y1, _x2, _y1 + _bw, true);
+            mp_ui_text(W / 2, _y1 + (_bw / 2), "Знайдені ігри з'являться тут", 0.62 * _s, make_color_rgb(170, 170, 180), _x2 - _x1 - 20);
+            _y1 += (_bw + (8 * _s));
+        }
+        for (_i = 0; _i < _n; _i += 1)
+        {
+            _lab = "Приєднатися: " + mp_found_name[_i] + "  (" + mp_found_ip[_i] + ":" + string(mp_found_port[_i]) + ")";
+            if (mp_ui_btn(_x1, _y1, _x2, _y1 + _bw, make_color_rgb(32, 90, 96), _lab, 0.72 * _s, _en))
+            {
+                mp_ui_join(mp_found_ip[_i] + ":" + string(mp_found_port[_i]));
+            }
+            _y1 += (_bw + (8 * _s));
+        }
+        _y1 += ((2 - max(_n, 1)) * (_bw + (8 * _s)));
+        _y1 += (4 * _s);
+        if (mp_ui_btn(_x1, _y1, _x2, _y1 + _bh, make_color_rgb(40, 83, 150), "Підключитися за IP:порт", 0.9 * _s, _en))
+        {
+            _lab = mp_ip;
+            if (string_pos(":", _lab) == 0)
+            {
+                _lab += (":" + string(mp_join_port));
+            }
+            mp_ui_ip_req = get_string_async("IP господаря (ip:порт):", _lab);
+        }
+        _bw = 240 * _s;
+        _y1 = H - _bh - (40 * _s);
+        if (mp_ui_btn((W / 2) - (_bw / 2), _y1, (W / 2) + (_bw / 2), _y1 + _bh, make_color_rgb(75, 58, 53), "Назад", 0.85 * _s, _en))
+        {
+            if (mp_role != 0 || mp_state != 0)
+            {
+                mp_ui_cmd(4, 0);
+            }
+            mp_ui_phase = 0;
+            mp_ui_info = "";
+            mp_ui_goto(mp_ui_main_menu);
+        }
+        if (mp_ui_info != "" && (current_time - mp_ui_info_t) < 6000)
+        {
+            mp_ui_text(W / 2, H - (24 * _s), mp_ui_info, 0.58 * _s, 16776960, W - 60);
+        }
+    }
+    else
+    {
+        _me = (mp_role == 2) ? 1 : 0;
+        _other = 1 - _me;
+        _peer = mp_sock >= 0 && (mp_role == 1 || mp_ui_phase == 3);
+        mp_ui_text(W / 2, H * 0.07, "ЛОБІ", 1.05 * _s, 65535, W - 60);
+        _x2 = W - (24 * _s);
+        _x1 = _x2 - (300 * _s);
+        if (mp_ui_btn(_x1, H * 0.022, _x2, H * 0.112, (mp_mode == 1) ? make_color_rgb(150, 50, 40) : make_color_rgb(50, 78, 118), (mp_mode == 1) ? "Режим: Дуель 1 на 1" : "Режим: Кооп", 0.62 * _s, _en && mp_role == 1))
+        {
+            mp_mode = 1 - mp_mode;
+            mp_net_send_lobby();
+        }
+        _y1 = H * 0.125;
+        _y2 = _y1 + max(110, H * 0.215);
+        for (_i = 0; _i < 2; _i += 1)
+        {
+            _x1 = (_i == 0) ? (24 * _s) : ((W / 2) + (10 * _s));
+            _x2 = (_i == 0) ? ((W / 2) - (10 * _s)) : (W - (24 * _s));
+            draw_set_colour((_i == _me) ? make_color_rgb(44, 40, 30) : make_color_rgb(34, 30, 34));
+            draw_rectangle(_x1, _y1, _x2, _y2, false);
+            draw_set_colour((_i == _me) ? make_color_rgb(247, 190, 62) : make_color_rgb(150, 150, 160));
+            draw_rectangle(_x1, _y1, _x2, _y2, true);
+            _cx = _x1 + ((_y2 - _y1) / 2) + (6 * _s);
+            _cy = (_y1 + _y2) / 2;
+            _sc = ((_y2 - _y1) * 0.8) / 128;
+            if (_i == 1 && !_peer)
+            {
+                draw_set_colour(make_color_rgb(60, 56, 62));
+                draw_circle(_cx, _cy, 50 * _sc, 0);
+                mp_ui_text(_cx, _cy, "?", 1.3 * _s, make_color_rgb(150, 150, 160), 100);
+            }
+            else
+            {
+                draw_sprite_ext(__S(222), clamp(mp_head[_i], 0, 2), _cx, _cy, _sc, _sc, 0, c_white, 1);
+            }
+            _lab = (_i == 0) ? "Господар" : "Гравець";
+            if (_i == _me)
+            {
+                _lab += " (Ви)";
+            }
+            if (_i == 1 && !_peer)
+            {
+                _lab = "Очікуємо гравця...";
+            }
+            mp_ui_text(((_x1 + _x2) / 2) + (55 * _s), _cy - (28 * _s), _lab, 0.78 * _s, 16777215, _x2 - _cx - (90 * _s));
+            if (_i == 0 || mp_ready)
+            {
+                _col = make_color_rgb(45, 140, 60);
+                _lab = "ГОТОВИЙ";
+            }
+            else
+            {
+                _col = make_color_rgb(165, 40, 36);
+                _lab = "НЕ ГОТОВИЙ";
+            }
+            if (_i == 1 && !_peer)
+            {
+                _col = make_color_rgb(70, 70, 76);
+                _lab = "НЕМАЄ";
+            }
+            _bw = 190 * _s;
+            draw_set_colour(_col);
+            draw_rectangle((((_x1 + _x2) / 2) + (55 * _s)) - (_bw / 2), _cy + (8 * _s), ((_x1 + _x2) / 2) + (55 * _s) + (_bw / 2), _cy + (44 * _s), false);
+            mp_ui_text(((_x1 + _x2) / 2) + (55 * _s), _cy + (26 * _s), _lab, 0.58 * _s, 16777215, _bw - 10);
+        }
+        mp_ui_text(W / 2, H * 0.395, "Оберіть голову", 0.72 * _s, 65535, W - 60);
+        _bw = min(132 * _s, W * 0.13);
+        for (_i = 0; _i < 3; _i += 1)
+        {
+            _x1 = ((W / 2) - (1.5 * _bw) - (14 * _s)) + (_i * (_bw + (14 * _s)));
+            _x2 = _x1 + _bw;
+            _y1 = H * 0.43;
+            _y2 = _y1 + (H * 0.215);
+            _sc = _i == mp_head[_me];
+            draw_set_colour(_sc ? make_color_rgb(34, 60, 30) : make_color_rgb(30, 26, 30));
+            draw_rectangle(_x1, _y1, _x2, _y2, false);
+            draw_set_colour(_sc ? c_lime : make_color_rgb(165, 135, 95));
+            draw_rectangle(_x1, _y1, _x2, _y2, true);
+            if (_sc)
+            {
+                draw_rectangle(_x1 + 2, _y1 + 2, _x2 - 2, _y2 - 2, true);
+            }
+            draw_sprite_ext(__S(222), _i, (_x1 + _x2) / 2, _y1 + ((_y2 - _y1) * 0.42), min(0.8, ((_y2 - _y1) * 0.62) / 128), min(0.8, ((_y2 - _y1) * 0.62) / 128), 0, c_white, 1);
+            _lab = (_i == 0) ? "Сидор" : ((_i == 1) ? "Чайник" : "Друг");
+            mp_ui_text((_x1 + _x2) / 2, _y2 - (16 * _s), _lab, 0.6 * _s, 16777215, _bw - 8);
+            if (_peer && _i == mp_head[_other])
+            {
+                draw_set_colour(make_color_rgb(20, 120, 150));
+                draw_rectangle(_x1 + 4, _y1 + 4, _x2 - 4, _y1 + (24 * _s), false);
+                mp_ui_text((_x1 + _x2) / 2, _y1 + 4 + (10 * _s), (_me == 0) ? "Гравець" : "Господар", 0.45 * _s, 16777215, _bw - 12);
+            }
+            if (_en && (mp_role == 1 || mp_ui_phase == 3) && mp_ui_tap && __c_mouse_x() >= _x1 && __c_mouse_x() <= _x2 && __c_mouse_y() >= _y1 && __c_mouse_y() <= _y2)
+            {
+                mp_ui_tap = 0;
+                mouse_clear(mb_any);
+                PS(1);
+                if (mp_ui_cmd(7, _i))
+                {
+                    mp_head[_me] = _i;
+                }
+            }
+        }
+        _y1 = H * 0.735;
+        _y2 = _y1 + _bh;
+        if (mp_role == 1 && mp_mode == 1)
+        {
+            _x1 = 34 * _s;
+            draw_set_colour(make_color_rgb(30, 30, 36));
+            draw_rectangle(_x1, _y1, _x1 + (490 * _s), _y2, false);
+            mp_ui_text(_x1 + (245 * _s), _y1 + (_bh * 0.38), "Дуель: до 3 перемог", 0.7 * _s, 65535, 470 * _s);
+            mp_ui_text(_x1 + (245 * _s), _y1 + (_bh * 0.75), "зброя з однакового набору, без прокачки", 0.42 * _s, make_color_rgb(170, 170, 180), 470 * _s);
+        }
+        if (mp_role == 1)
+        {
+            _bw = 74 * _s;
+            if (mp_mode == 0)
+            {
+                for (_i = 0; _i < 4; _i += 1)
+                {
+                    _v = (_i == 0) ? -10 : ((_i == 1) ? -1 : ((_i == 2) ? 1 : 10));
+                    _x1 = (34 * _s) + (_i * (_bw + (8 * _s))) + ((_i >= 2) ? (170 * _s) : 0);
+                    if (mp_ui_btn(_x1, _y1, _x1 + _bw, _y2, make_color_rgb(50, 78, 118), ((_v > 0) ? "+" : "") + string(_v), 0.7 * _s, _en && ((_v < 0 && mp_level > 0) || (_v > 0 && mp_level < mp_ui_lvl_max))))
+                    {
+                        _n = clamp(mp_level + _v, 0, mp_ui_lvl_max);
+                        if (mp_ui_cmd(9, _n))
+                        {
+                            mp_level = _n;
+                        }
+                    }
+                }
+            }
+            _x1 = (34 * _s) + (2 * (_bw + (8 * _s)));
+            if (mp_mode == 0)
+            {
+                draw_set_colour(make_color_rgb(30, 30, 36));
+                draw_rectangle(_x1, _y1, _x1 + (162 * _s), _y2, false);
+                mp_ui_text(_x1 + (81 * _s), _y1 + (_bh * 0.38), "Рівень " + string(mp_level + 1), 0.7 * _s, 65535, 150 * _s);
+                mp_ui_text(_x1 + (81 * _s), _y1 + (_bh * 0.75), "макс. " + string(mp_ui_lvl_max + 1), 0.42 * _s, make_color_rgb(170, 170, 180), 150 * _s);
+            }
+            _x1 = (34 * _s) + (4 * (_bw + (8 * _s))) + (170 * _s) + (14 * _s);
+            _x2 = _x1 + (230 * _s);
+            if (mp_ui_btn(_x1, _y1, _x2, _y2, make_color_rgb(45, 140, 60), "Почати", 0.85 * _s, _en && _peer && mp_ready))
+            {
+                mp_duel_keep_lvl = (mp_mode == 1) ? mp_level : -1;
+                mp_ui_cmd(10, (mp_mode == 1) ? 2 : mp_level);
+            }
+            _lab = "";
+            if (!_peer)
+            {
+                _lab = "Партнер: Мультиплеєр > Підключитися за IP" + ((mp_my_ip != "") ? ("  (ваш IP " + mp_my_ip + ":" + string(mp_port) + ")") : "");
+            }
+            else if (!mp_ready)
+            {
+                _lab = "Чекаємо, поки гравець натисне Готовий";
+            }
+            if (_lab != "")
+            {
+                mp_ui_text(((34 * _s) + _x2) / 2, _y1 - (18 * _s), _lab, 0.5 * _s, make_color_rgb(200, 200, 210), _x2 - (34 * _s));
+            }
+        }
+        else
+        {
+            _x1 = 34 * _s;
+            _x2 = _x1 + (300 * _s);
+            if (mp_ui_btn(_x1, _y1, _x2, _y2, mp_ready ? make_color_rgb(45, 140, 60) : make_color_rgb(48, 82, 145), mp_ready ? "Готовий (скасувати)" : "Я готовий", 0.78 * _s, _en && mp_ui_phase == 3))
+            {
+                _v = !mp_ready;
+                if (mp_ui_cmd(8, _v))
+                {
+                    mp_ready = _v;
+                }
+            }
+            mp_ui_text(_x2 + (200 * _s), _y1 + (_bh * 0.38), (mp_mode == 1) ? "Дуель: до 3 перемог" : ("Рівень " + string(mp_level + 1)), 0.7 * _s, 65535, 380 * _s);
+            mp_ui_text(_x2 + (200 * _s), _y1 + (_bh * 0.75), "обирає господар", 0.45 * _s, make_color_rgb(170, 170, 180), 380 * _s);
+        }
+        _x2 = W - (34 * _s);
+        _x1 = _x2 - (170 * _s);
+        if (mp_ui_btn(_x1, _y1, _x2, _y2, make_color_rgb(110, 50, 44), "Вийти", 0.8 * _s, _en))
+        {
+            if (mp_role != 0 || mp_state != 0)
+            {
+                mp_ui_cmd(4, 0);
+            }
+            mp_ui_phase = 0;
+            mp_ui_peer = 0;
+            mp_ui_info = "";
+            mp_ui_goto(mp_ui_menu);
+        }
+        _lab = "";
+        if (mp_ui_info != "" && (current_time - mp_ui_info_t) < 5000)
+        {
+            _lab = mp_ui_info;
+        }
+        else if (_peer)
+        {
+            _lab = "З'єднано";
+        }
+        else if (mp_role == 1)
+        {
+            _lab = "Гру створено. Очікуємо гравця...";
+        }
+        if (_peer && mp_rtt >= 0)
+        {
+            _lab += ("   |   пінг " + string(round(mp_rtt)) + " мс");
+        }
+        mp_ui_text(W / 2, H - (32 * _s), _lab, 0.58 * _s, 16776960, W - 80);
+    }
+    if (_modal)
+    {
+        draw_set_alpha(0.75);
+        draw_set_colour(c_black);
+        draw_rectangle(0, 0, W, H, false);
+        draw_set_alpha(1);
+        _bw = min(W - 80, 820 * _s);
+        _x1 = (W / 2) - (_bw / 2);
+        _x2 = (W / 2) + (_bw / 2);
+        _y1 = H * 0.28;
+        _y2 = H * 0.72;
+        draw_set_colour(make_color_rgb(40, 22, 20));
+        draw_rectangle(_x1, _y1, _x2, _y2, false);
+        draw_set_colour(make_color_rgb(247, 190, 62));
+        draw_rectangle(_x1, _y1, _x2, _y2, true);
+        draw_rectangle(_x1 + 3, _y1 + 3, _x2 - 3, _y2 - 3, true);
+        draw_set_colour(c_white);
+        draw_set_halign(fa_center);
+        draw_set_valign(fa_middle);
+        mp_ui_input_ok = _S > 0.5 && _Sout == 1 && AllowPress && !cutscene_show && trans_type == 0;
+        if (mp_ui_notice != "")
+        {
+            draw_text_ext_transformed(W / 2, _y1 + ((_y2 - _y1) * 0.36), mp_ui_notice, 40, (_bw - 60) / (0.7 * _s), 0.7 * _s, 0.7 * _s, 0);
+            if (mp_ui_btn((W / 2) - (110 * _s), _y2 - _bh - (18 * _s), (W / 2) + (110 * _s), _y2 - (18 * _s), make_color_rgb(45, 122, 57), "OK", 0.85 * _s, 1))
+            {
+                mp_ui_notice = "";
+            }
+        }
+        else if (mp_ui_phase == 2)
+        {
+            mp_ui_text(W / 2, _y1 + ((_y2 - _y1) * 0.27), "Підключення...", 0.9 * _s, 65535, _bw - 40);
+            mp_ui_text(W / 2, _y1 + ((_y2 - _y1) * 0.47), mp_ui_join_addr, 0.7 * _s, 16777215, _bw - 40);
+            if (mp_ui_btn((W / 2) - (130 * _s), _y2 - _bh - (18 * _s), (W / 2) + (130 * _s), _y2 - (18 * _s), make_color_rgb(110, 50, 44), "Скасувати", 0.8 * _s, 1))
+            {
+                mp_ui_cmd(4, 0);
+                mp_ui_phase = 0;
+            }
+        }
+        else
+        {
+            mp_ui_text(W / 2, (_y1 + _y2) / 2, "Створення гри...", 0.9 * _s, 65535, _bw - 40);
+        }
+    }
+    draw_set_alpha(1);
+    draw_set_colour(c_white);
+    F++;
+    if (TReady)
+    {
+        NextMenu(V[0]);
+    }
+}
+draw_set_alpha(1);
+draw_set_colour(c_white);
+draw_set_halign(fa_left);
+draw_set_valign(fa_top);

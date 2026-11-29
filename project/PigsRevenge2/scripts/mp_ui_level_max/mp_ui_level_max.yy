@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"mp_ui_level_max",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"mp_ui_level_max",
+  "parent":{
+    "name":"Scripts",
+    "path":"folders/Scripts.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"mp_client_step",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"mp_client_step",
+  "parent":{
+    "name":"Scripts",
+    "path":"folders/Scripts.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

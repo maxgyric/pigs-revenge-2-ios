@@ -1,3 +1,35 @@
+if (G.mp_on && G.mp_role == 2)
+{
+    exit;
+}
+if (my_target != -1)
+{
+    if (!instance_exists(my_target))
+    {
+        my_target = -1;
+    }
+}
+if (G.mp_on && G.mp_role == 1)
+{
+    if (mp_net_eid <= 0)
+    {
+        mp_net_eid = G.mp_next_eid;
+        G.mp_next_eid = (G.mp_next_eid + 1) % 65536;
+        if (G.mp_next_eid == 0)
+        {
+            G.mp_next_eid = 1;
+        }
+    }
+    var _mp_repick = (F % 15) == 0;
+    if (!mp_fighter_alive(my_target))
+    {
+        _mp_repick = 1;
+    }
+    if (_mp_repick)
+    {
+        my_target = mp_fighter_nearest_alive(x, y);
+    }
+}
 var target_valid = my_target != -1;
 F++;
 depth = -y;
@@ -147,6 +179,19 @@ if (hp < 1)
     G.money += add_rew;
     G.frags++;
     G.expa += add_rew;
+    if (G.mp_on && G.mp_role == 1)
+    {
+        if (mp_net_eid <= 0)
+        {
+            mp_net_eid = G.mp_next_eid;
+            G.mp_next_eid = (G.mp_next_eid + 1) % 65536;
+            if (G.mp_next_eid == 0)
+            {
+                G.mp_next_eid = 1;
+            }
+        }
+        mp_fighter_emit("KILL", -1, x, y, add_rew, mp_net_eid, imboss);
+    }
     if (!audio_is_playing(__A(86)) && !audio_is_playing(__A(87)) && !audio_is_playing(__A(79)) && !audio_is_playing(__A(80)) && !audio_is_playing(__A(81)) && !audio_is_playing(__A(82)) && !audio_is_playing(__A(83)) && !audio_is_playing(__A(84)) && !audio_is_playing(__A(85)))
     {
         PS(choose(86, 87, 79, 80, 81, 82, 83, 84, 85));
@@ -156,13 +201,28 @@ if (hp < 1)
         var spawn = choose(0, 1);
         var s_x = (camera_get_view_x(view_camera[0]) - 30) + random(camera_get_view_width(view_camera[0]) + 60);
         var s_y = (camera_get_view_y(view_camera[0]) - 30) + random(camera_get_view_height(view_camera[0]) + 60);
+        var _mp_spawn_player = -1;
+        if (G.mp_on && G.mp_role == 1)
+        {
+            _mp_spawn_player = mp_fighter_nearest_alive(x, y);
+        }
+        var _mp_spawn_x = camera_get_view_x(view_camera[0]) + (camera_get_view_width(view_camera[0]) / 2);
+        var _mp_spawn_y = camera_get_view_y(view_camera[0]) + (camera_get_view_height(view_camera[0]) / 2);
+        if (_mp_spawn_player != -1)
+        {
+            if (instance_exists(_mp_spawn_player))
+            {
+                _mp_spawn_x = _mp_spawn_player.x;
+                _mp_spawn_y = _mp_spawn_player.y;
+            }
+        }
         if (spawn)
         {
-            s_x = choose(camera_get_view_x(view_camera[0]) - 30, camera_get_view_x(view_camera[0]) + camera_get_view_width(view_camera[0]) + 30);
+            s_x = choose(_mp_spawn_x - (camera_get_view_width(view_camera[0]) / 2) - 30, _mp_spawn_x + (camera_get_view_width(view_camera[0]) / 2) + 30);
         }
         else
         {
-            s_y = choose(camera_get_view_y(view_camera[0]) - 30, camera_get_view_y(view_camera[0]) + camera_get_view_height(view_camera[0]) + 30);
+            s_y = choose(_mp_spawn_y - (camera_get_view_height(view_camera[0]) / 2) - 30, _mp_spawn_y + (camera_get_view_height(view_camera[0]) / 2) + 30);
         }
         __c_instance_create(s_x, s_y, enemy);
     }
@@ -214,19 +274,26 @@ else
 {
     graphics_walk = 0;
 }
-if (x < camera_get_view_x(view_camera[0]))
+if (!G.mp_on)
 {
-    x += 5;
+    if (x < camera_get_view_x(view_camera[0]))
+    {
+        x += 5;
+    }
+    if (x > (camera_get_view_x(view_camera[0]) + camera_get_view_width(view_camera[0])))
+    {
+        x -= 5;
+    }
+    if (y < camera_get_view_y(view_camera[0]))
+    {
+        y += 5;
+    }
+    if (y > (camera_get_view_y(view_camera[0]) + camera_get_view_height(view_camera[0])))
+    {
+        y -= 5;
+    }
 }
-if (x > (camera_get_view_x(view_camera[0]) + camera_get_view_width(view_camera[0])))
+if (G.mp_on && G.mp_role == 1 && instance_exists(id))
 {
-    x -= 5;
-}
-if (y < camera_get_view_y(view_camera[0]))
-{
-    y += 5;
-}
-if (y > (camera_get_view_y(view_camera[0]) + camera_get_view_height(view_camera[0])))
-{
-    y -= 5;
+    mp_fighter_keep_in_player_views(id);
 }

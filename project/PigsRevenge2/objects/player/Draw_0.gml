@@ -1,3 +1,13 @@
+if (G.mp_on && (mp_downed || downed))
+{
+    mp_fighter_draw_downed();
+    exit;
+}
+if (G.mp_on && G.mp_role == 1)
+{
+    mp_fighter_ctx_push(id);
+}
+mp_client_draw_begin();
 var S = 0.4;
 var X = x;
 var Y = y - (20 * S);
@@ -77,30 +87,47 @@ DS((X - (35 * S)) + boot_1_x, Y + boot_1_y + (15 * S), 66, goback, S, xscale, 0)
 DS(X + (35 * S) + boot_2_x, Y + boot_2_y + (15 * S), 66, goback, S, xscale, 0);
 DS((X - (35 * S)) + boot_1_x, Y + boot_1_y + (15 * S), 67, goback, S, xscale, sin(pr_pos) * 14 * (speed / 8));
 DS(X + (35 * S) + boot_2_x, Y + boot_2_y + (15 * S), 67, goback, S, xscale, sin(pr_pos) * 14 * (speed / 8));
-DS(X, (Y - (60 * S)) + offset_y, G.dress_avaible[G.selected_dress, 1], goback, S, xscale, 0);
+var _mp_draw_dress = G.dress_avaible[G.selected_dress, 1];
+if (G.mp_on)
+{
+    _mp_draw_dress = mp_dress_spr;
+}
+DS(X, (Y - (60 * S)) + offset_y, _mp_draw_dress, goback, S, xscale, 0);
 var head_b = 0;
 if (xscale == -1)
 {
     head_b = 180;
 }
 var head_a = head_b + clamp((((look_dir - head_b) + 540) % 360) - 180, -25, 25);
-DS(X, (Y - (85 * S)) + offset_y2, 70, goback, S * xscale, xscale, head_a);
+var _mp_draw_head = 70;
+var _mp_draw_eyes = 65;
+if (G.mp_on)
+{
+    _mp_draw_head = mp_head_spr;
+    _mp_draw_eyes = mp_eyes_spr;
+}
+DS(X, (Y - (85 * S)) + offset_y2, _mp_draw_head, goback, S * xscale, xscale, head_a);
 if (!goback)
 {
     if (blink_ind)
     {
-        DS(X, (Y - (85 * S)) + offset_y2, 65, 2, S * xscale, xscale, head_a);
+        DS(X, (Y - (85 * S)) + offset_y2, _mp_draw_eyes, 2, S * xscale, xscale, head_a);
     }
     else
     {
-        DS(X, (Y - (85 * S)) + offset_y2, 65, 0, S * xscale, xscale, head_a);
-        DS(X, (Y - (85 * S)) + offset_y2, 65, 1, S * xscale, xscale, head_a);
+        DS(X, (Y - (85 * S)) + offset_y2, _mp_draw_eyes, 0, S * xscale, xscale, head_a);
+        DS(X, (Y - (85 * S)) + offset_y2, _mp_draw_eyes, 1, S * xscale, xscale, head_a);
     }
-    DS(X, (Y - (85 * S)) + offset_y2, 71, 0, S * xscale, xscale, head_a);
-    DS(X, (Y - (85 * S)) + offset_y2, 71, 1, S * xscale, xscale, head_a);
+    DS(X, (Y - (85 * S)) + offset_y2, mp_mouth_spr, 0, S * xscale, xscale, head_a);
+    DS(X, (Y - (85 * S)) + offset_y2, mp_mouth_spr, 1, S * xscale, xscale, head_a);
 }
 var h_a = G.selected_hat;
 var h_b = G.hat_avaible[G.selected_hat, 1];
+if (G.mp_on)
+{
+    h_a = mp_hat_id;
+    h_b = mp_hat_spr;
+}
 if (h_a != 0)
 {
     if (!((h_a == 1 || h_a == 3) && goback))
@@ -113,3 +140,8 @@ if (!goback)
     DrawWeapon(S, X, Y, look_dir, xscale);
 }
 draw_set_alpha(prev_a);
+if (G.mp_on && G.mp_role == 1)
+{
+    mp_fighter_ctx_pop(id);
+}
+mp_client_draw_end();

@@ -225,7 +225,12 @@ function __compat_init() {
         asset_get_index("sp_powerup_0"),
         asset_get_index("sp_powerup_1"),
         asset_get_index("sp_powerup_2"),
-        asset_get_index("sp_powerup_3")
+        asset_get_index("sp_powerup_3"),
+        asset_get_index("sp_mp_avatars"),
+        asset_get_index("sp_pl_eyes_chainik"),
+        asset_get_index("sp_pl_eyes_friend3"),
+        asset_get_index("sp_pl_head_chainik"),
+        asset_get_index("sp_pl_head_friend3")
     ];
     global.__SND = [
         asset_get_index("snd_startup"),

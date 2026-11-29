@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"mp_fighter_keep_in_player_views",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"mp_fighter_keep_in_player_views",
+  "parent":{
+    "name":"Scripts",
+    "path":"folders/Scripts.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

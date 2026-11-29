@@ -133,3 +133,12 @@ if (type == 7)
 }
 damage += ((ceil(ceil(G.WPN[type_created, 4]) + G.UW_map[type_created, 0]) / 3) * G.UW_map[type_created, 0]);
 damage = ceil(damage);
+mp_owner = -1;
+mp_duel_hit = 0;
+mp_duel_dmg = 0;
+if (G.mp_duel_on && G.mp_role == 1 && G.mp_ctx_active && instance_exists(G.mp_ctx_owner))
+{
+    mp_owner = G.mp_ctx_owner.mp_idx;
+    mp_duel_dmg = mp_duel_wdmg(G.current_weapon);
+}
+mp_client_projectile_init();

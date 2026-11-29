@@ -107,3 +107,7 @@ if (instance_exists(enemy))
         }
     }
 }
+if (G.mp_duel_on && G.mp_role == 1)
+{
+    mp_duel_hits();
+}

@@ -1,3 +1,7 @@
+if (G.mp_on && G.mp_role == 2)
+{
+    exit;
+}
 if (instance_exists(player))
 {
     myp = instance_nearest(x, y, player);

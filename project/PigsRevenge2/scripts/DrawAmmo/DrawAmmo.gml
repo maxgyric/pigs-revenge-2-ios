@@ -3,6 +3,10 @@ function DrawAmmo() {
     if (wp > 6 || (wp == 4 && instance_exists(player)))
     {
         var myp = instance_nearest(0, 0, player);
+        if (G.mp_on && instance_exists(G.mp_me))
+        {
+            myp = G.mp_me;
+        }
         myp.show_ammo = lerp(myp.show_ammo, 1, 0.35);
         if (myp.reloading_time < 0)
         {

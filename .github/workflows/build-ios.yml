@@ -76,6 +76,15 @@ jobs:
           set -euo pipefail
           ls -la
           if [ -f Podfile ] && [ ! -d Pods ]; then pod install; fi
+          # Multiplayer runs over the local network: iOS 14+ asks for permission
+          # and needs a usage description in Info.plist.
+          find . -name "*Info.plist" -not -path "./Pods/*" -not -path "*/build/*" | while read -r PL; do
+            if /usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$PL" >/dev/null 2>&1; then
+              /usr/libexec/PlistBuddy -c "Delete :NSLocalNetworkUsageDescription" "$PL" 2>/dev/null || true
+              /usr/libexec/PlistBuddy -c "Add :NSLocalNetworkUsageDescription string 'Мультиплеєр: гра з друзями в одній Wi-Fi мережі.'" "$PL"
+              echo "Local network description added to $PL"
+            fi
+          done
           if ls *.xcworkspace >/dev/null 2>&1; then
             CONTAINER=(-workspace "$(ls -d *.xcworkspace | head -1)")
           else

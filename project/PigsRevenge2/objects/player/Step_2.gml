@@ -1,3 +1,15 @@
+if (G.mp_on && G.mp_role == 2)
+{
+    if (id == G.mp_me)
+    {
+        mp_cam_follow(id);
+    }
+    exit;
+}
+if (G.mp_on && G.mp_role == 1)
+{
+    mp_fighter_ctx_push(id);
+}
 var pw = 0;
 if (G.pwrup[0] > 0)
 {
@@ -20,39 +32,46 @@ else if (G.ready_walk)
     motion_add(G.dir_walk, 3);
     direction = G.dir_walk;
 }
-if (keyboard_check(ord("W")))
+if (!G.mp_on || (id == G.mp_me && !mp_downed))
 {
-    motion_add(90, 3);
-}
-if (keyboard_check(ord("D")))
-{
-    motion_add(0, 3);
-}
-if (keyboard_check(ord("A")))
-{
-    motion_add(180, 3);
-}
-if (keyboard_check(ord("S")))
-{
-    motion_add(270, 3);
-}
-if (keyboard_check(ord("Q")))
-{
-    motion_add(135, 3);
-}
-if (keyboard_check(ord("E")))
-{
-    motion_add(45, 3);
-}
-if (keyboard_check(ord("Z")))
-{
-    motion_add(225, 3);
-}
-if (keyboard_check(ord("C")))
-{
-    motion_add(315, 3);
+    if (keyboard_check(ord("W")))
+    {
+        motion_add(90, 3);
+    }
+    if (keyboard_check(ord("D")))
+    {
+        motion_add(0, 3);
+    }
+    if (keyboard_check(ord("A")))
+    {
+        motion_add(180, 3);
+    }
+    if (keyboard_check(ord("S")))
+    {
+        motion_add(270, 3);
+    }
+    if (keyboard_check(ord("Q")))
+    {
+        motion_add(135, 3);
+    }
+    if (keyboard_check(ord("E")))
+    {
+        motion_add(45, 3);
+    }
+    if (keyboard_check(ord("Z")))
+    {
+        motion_add(225, 3);
+    }
+    if (keyboard_check(ord("C")))
+    {
+        motion_add(315, 3);
+    }
 }
 speed = clamp(speed, -5.5 - pw, 5.5 + pw);
+if (G.ctl_new && G.ready_walk && G.control_type_walk == 0 && os_type != os_windows)
+{
+    speed = min(speed, (5.5 + pw) * G.walk_mag);
+}
 x = clamp(x, 16, room_width - 16);
 y = clamp(y, 96, room_height - 16);
 depth = -y;
@@ -99,6 +118,10 @@ if (G.ready_shot && wait_next_shot <= 0 && ammo_in_slot[selected_slot] > 0 && re
     shot_second = !shot_second;
     last_shot_time = 0;
     event_shot = 1;
+    if (G.mp_on && G.mp_role == 1)
+    {
+        mp_fighter_emit("SHOT", mp_idx, x, y, G.current_weapon, G.dir_shot, shot_second);
+    }
 }
 else if (ammo_in_slot[selected_slot] <= 0 && reloading_time == -1)
 {
@@ -130,7 +153,7 @@ if (walk_time == 1 || (speed < 2.7 && walk_time > 20 && !(audio_is_playing(__A(5
     PS_alt(choose(54, 55, 56, 57));
 }
 var count = instance_number(enemy);
-if (immune <= 0 && G.pwrup[2] <= 0 && !G.is_win && !(G.level_up_x > 0 && G.level_up_x < 590))
+if (!mp_downed && immune <= 0 && G.pwrup[2] <= 0 && !G.is_win && !(G.level_up_x > 0 && G.level_up_x < 590))
 {
     for (var i = 0; i < count; i++)
     {
@@ -145,18 +168,49 @@ if (immune <= 0 && G.pwrup[2] <= 0 && !G.is_win && !(G.level_up_x > 0 && G.level
                 hp--;
             }
             G.battle_damage_get++;
+            if (G.mp_on && G.mp_role == 1)
+            {
+                mp_fighter_emit("HURT", mp_idx, x, y, hp, 0, 0);
+            }
             i = 9999;
         }
     }
 }
 if (hp < 0)
 {
-    with (enemy)
+    if (G.mp_on && G.mp_role == 1)
     {
-        my_target = -1;
+        if (!mp_downed)
+        {
+            mp_downed = 1;
+            downed = 1;
+            mp_revive_t = 0;
+            revive = 0;
+            mp_down_x = x;
+            mp_down_y = y;
+            hp = 0;
+            speed = 0;
+            immune = 0;
+            with (enemy)
+            {
+                if (my_target == other.id)
+                {
+                    my_target = -1;
+                }
+            }
+            mp_fighter_emit("DOWN", mp_idx, x, y, 0, 0, 0);
+            show_debug_message("GURT mp: DOWN pl=" + string(mp_idx));
+        }
     }
-    __c_instance_create(x, y, part_deadplayer);
-    instance_destroy();
+    else
+    {
+        with (enemy)
+        {
+            my_target = -1;
+        }
+        __c_instance_create(x, y, part_deadplayer);
+        instance_destroy();
+    }
 }
 if (!place_free(x + hspeed, y))
 {
@@ -165,4 +219,13 @@ if (!place_free(x + hspeed, y))
 if (!place_free(x, y + vspeed))
 {
     y = yprevious;
+}
+if (G.mp_on && G.mp_role == 1)
+{
+    mp_fighter_step_finish(id);
+    mp_fighter_ctx_pop(id);
+    if (id == G.mp_me)
+    {
+        mp_cam_follow(id);
+    }
 }

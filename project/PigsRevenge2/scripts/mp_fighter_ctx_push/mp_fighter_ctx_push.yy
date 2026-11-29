@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"mp_fighter_ctx_push",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"mp_fighter_ctx_push",
+  "parent":{
+    "name":"Scripts",
+    "path":"folders/Scripts.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

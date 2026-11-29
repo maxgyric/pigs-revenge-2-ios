@@ -11,3 +11,4 @@ if (instance_exists(player))
 }
 picked = 0;
 depth = -y + 16;
+mpc_pid = -1;
