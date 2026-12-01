@@ -249,6 +249,7 @@ RENAMES = {
     "array_height_2d": "__c_array_height_2d",
     "array_length_1d": "__c_array_length_1d",
     "iap_acquire": "__c_iap_acquire",
+    "network_send_broadcast": "__c_send_broadcast",
     "window_get_width": "__c_win_w",
     "window_get_height": "__c_win_h",
     "window_mouse_get_x": "__c_mouse_x",
@@ -794,6 +795,13 @@ function __c_draw_err() {{
     draw_set_valign(fa_top);
     draw_text_ext_transformed(6, gh - th - 6, txt, -1, w, sc, sc, 0);
     draw_set_colour(c_white);
+}}
+
+/// iOS blocks UDP broadcasts unless the app has Apple's multicast entitlement (paid accounts only),
+/// so on iOS the host skips them; partners join by IP.
+function __c_send_broadcast(_sock, _port, _buf, _size) {{
+    if (os_type == os_ios) return -1;
+    return network_send_broadcast(_sock, _port, _buf, _size);
 }}
 
 /// In-app purchases are not available in this port.
