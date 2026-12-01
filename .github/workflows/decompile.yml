@@ -1,15 +1,25 @@
 name: Decompile game data
 
+# The repository is public, but the game data holds private content (Gurt Revenge has real photos of friends).
+# So everything derived from it stays encrypted with the secret GURT_DATA_KEY:
+#   data/game.droid.enc  -> (this job) -> branch export-enc: export.tar.gz.enc
+# The export is never published in plain text (no artifacts, no plain branch).
+
 on:
   workflow_dispatch:
   push:
+    branches: [main]
     paths:
-      - "data/game.droid"
+      - "data/game.droid.enc"
       - "tools/ExportMeta.csx"
       - ".github/workflows/decompile.yml"
 
 permissions:
   contents: write
+
+concurrency:
+  group: decompile
+  cancel-in-progress: true
 
 jobs:
   decompile:
@@ -19,52 +29,62 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Decrypt game data
+        env:
+          GURT_DATA_KEY: ${{ secrets.GURT_DATA_KEY }}
+        run: |
+          [ -n "$GURT_DATA_KEY" ] || { echo "::error::Add the repository secret GURT_DATA_KEY"; exit 1; }
+          mkdir -p "$RUNNER_TEMP/out"
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:GURT_DATA_KEY \
+            -in data/game.droid.enc -out "$RUNNER_TEMP/out/game.droid"
+          head -c 4 "$RUNNER_TEMP/out/game.droid" | grep -q FORM
+
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: "10.0.x"
 
-      - name: Fetch UndertaleModTool (pinned)
+      - name: Cache UndertaleModCli
+        id: utmt-cache
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/utmtcli
+          key: utmtcli-${{ env.UTMT_COMMIT }}-linux-v1
+
+      - name: Build UndertaleModCli (pinned)
+        if: steps.utmt-cache.outputs.cache-hit != 'true'
         run: |
-          git init utmt
+          git init -q utmt
           cd utmt
           git remote add origin https://github.com/UnderminersTeam/UndertaleModTool
-          git fetch --depth 1 origin "$UTMT_COMMIT"
-          git checkout FETCH_HEAD
+          git fetch -q --depth 1 origin "$UTMT_COMMIT"
+          git checkout -q FETCH_HEAD
           git submodule update --init --depth 1 || true
+          dotnet build UndertaleModCli -c Release -o "$RUNNER_TEMP/utmtcli" -v q
 
-      - name: Build UndertaleModCli
-        run: dotnet build utmt/UndertaleModCli -c Release -o "$RUNNER_TEMP/utmtcli"
-
-      - name: Dump code, strings, textures, sprites
-        run: |
-          mkdir -p out
-          cp data/game.droid out/game.droid
-          dotnet "$RUNNER_TEMP/utmtcli/UndertaleModCli.dll" dump out/game.droid -v \
-            -o out/dump -c UMT_DUMP_ALL -s -t --sprites
-
-      - name: Export metadata and audio
+      - name: Dump code, strings, textures, sprites; export metadata and audio
         env:
-          PR2_OUT: ${{ github.workspace }}/out/meta
+          PR2_OUT: ${{ runner.temp }}/out/meta
         run: |
-          dotnet "$RUNNER_TEMP/utmtcli/UndertaleModCli.dll" load out/game.droid -v \
-            -s tools/ExportMeta.csx
+          cd "$RUNNER_TEMP/out"
+          dotnet "$RUNNER_TEMP/utmtcli/UndertaleModCli.dll" dump game.droid -v -o dump -c UMT_DUMP_ALL -s -t --sprites
+          dotnet "$RUNNER_TEMP/utmtcli/UndertaleModCli.dll" load game.droid -v -s "$GITHUB_WORKSPACE/tools/ExportMeta.csx"
+          ls dump meta | head
 
-      - name: Upload export
-        uses: actions/upload-artifact@v4
-        with:
-          name: pr2-export
-          path: |
-            out/dump
-            out/meta
-          retention-days: 14
-
-      - name: Publish export to the 'export' branch
+      - name: Publish the encrypted export to branch export-enc
+        env:
+          GURT_DATA_KEY: ${{ secrets.GURT_DATA_KEY }}
         run: |
-          cd out
-          rm -f game.droid
-          git init -q -b export
+          set -euo pipefail
+          cd "$RUNNER_TEMP/out"
+          tar -czf export.tar.gz dump meta
+          mkdir pub
+          openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -pass env:GURT_DATA_KEY \
+            -in export.tar.gz -out pub/export.tar.gz.enc
+          echo "$GITHUB_SHA" > pub/SOURCE_COMMIT
+          cd pub
+          git init -q -b export-enc
           git config user.name "github-actions[bot]"
           git config user.email "41898099+github-actions[bot]@users.noreply.github.com"
           git add -A
-          git commit -q -m "Export from ${GITHUB_SHA}"
-          git push -f "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}" export
+          git commit -q -m "Encrypted export from ${GITHUB_SHA}"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}" export-enc

@@ -260,6 +260,7 @@ VIEW_READ = {
     "view_wview": "camera_get_view_width(view_camera[{i}])",
     "view_hview": "camera_get_view_height(view_camera[{i}])",
     "view_angle": "camera_get_view_angle(view_camera[{i}])",
+    "view_object": "camera_get_view_target(view_camera[{i}])",
 }
 
 stats = {"strings_hash": 0, "sprite_consts": 0, "sound_consts": 0, "sprite_wraps": 0, "sound_wraps": 0,
@@ -333,7 +334,10 @@ def transform(src):
                     rhs = join(toks[s:e]).strip()
                     cur = VIEW_READ[t.text].format(i=idx)
                     val = rhs if op == "=" else f"{cur} {op[0]} ({rhs})"
-                    if t.text == "view_angle":
+                    if t.text == "view_object":
+                        # GMS1 "follow object"; GMS2 cameras follow their view target
+                        new = f"camera_set_view_target({cam}, {val})"
+                    elif t.text == "view_angle":
                         new = f"camera_set_view_angle({cam}, {val})"
                     elif t.text == "view_wview":
                         new = f"camera_set_view_size({cam}, {val}, camera_get_view_height({cam}))"
@@ -394,6 +398,8 @@ PATCHES = [
     ("gml_Object_G_Step_1", "A = clamp(W / 1024, 0.4, 1);", "A = clamp(W / 1024, 0.4, 1) * UI_SCALE;"),
     ("gml_Object_G_Step_1", "(1.9 - A)", "(1.9 - A / UI_SCALE)"),
     ("gml_Object_G_Create_0", "A = H / 574;", "A = (H / 574) * UI_SCALE;"),
+    # iOS has no com.gurt.GurtNet (Java) to report the phone's IP: show where to find it
+    ("gml_Object_G_Draw_64", '"немає Wi-Fi"', '(os_type == os_ios ? "див. Налаштування > Wi-Fi > (i)" : "немає Wi-Fi")', "optional"),
     # Viewports stay in physical pixels, so the game world renders as sharp as before.
     ("gml_Object_G_Step_1", "view_wport[0] = W * (1.9 - A / UI_SCALE);", "view_wport[0] = W * (1.9 - A / UI_SCALE) * __c_win_div();"),
     ("gml_Object_G_Step_1", "view_hport[0] = H * (1.9 - A / UI_SCALE);", "view_hport[0] = H * (1.9 - A / UI_SCALE) * __c_win_div();"),
@@ -404,14 +410,29 @@ PATCHES = [
 
 
 def apply_patches(name, code):
-    for entry, old, new in PATCHES:
+    for entry, old, new, *flags in PATCHES:
         if entry == name:
             n = code.count(old)
+            if n == 0 and "optional" in flags:
+                continue
             if n == 0:
                 raise SystemExit(f"patch not applicable in {name}: {old!r}")
             code = code.replace(old, new)
             stats["patches"] = stats.get("patches", 0) + n
     return code
+
+
+# Every event and script body runs inside try/catch: a GML runtime error no longer kills the game,
+# it is shown on screen (bottom left, by __c_draw_err from G's Draw GUI) so it can be reported.
+CATCH_ERRORS = os.environ.get("PR2_CATCH_ERRORS", "1") == "1"
+
+
+def guard(code, where, in_function=False):
+    if not CATCH_ERRORS or not code.strip():
+        return code
+    body = "\n".join("    " + l if l.strip() else "" for l in code.splitlines())
+    tail = " return 0;" if in_function else ""
+    return f"try {{\n{body}\n}} catch (__c_e) {{ __c_err(__c_e, {json.dumps(where)});{tail} }}\n"
 
 
 def read_code(name):
@@ -642,7 +663,7 @@ def script_yy(name, parent="Scripts"):
 
 for s in scripts:
     name = s["Name"]
-    body = transform(read_code(f"gml_Script_{name}"))
+    body = guard(apply_patches(f"gml_Script_{name}", transform(read_code(f"gml_Script_{name}"))), name, True)
     body = "\n".join("    " + l if l.strip() else "" for l in body.splitlines())
     write(f"scripts/{name}/{name}.gml", f"function {name}() {{\n{body}\n}}\n")
     write(f"scripts/{name}/{name}.yy", script_yy(name))
@@ -741,6 +762,40 @@ function __c_sync_appsurf() {{
         surface_resize(application_surface, w, h);
 }}
 
+/// Runtime errors caught by the try/catch around every event and script (tools/convert.py guard()).
+function __c_err(e, where) {{
+    if (!variable_global_exists("__err_n")) {{ global.__err_n = 0; global.__err_last = ""; global.__err_t = 0; }}
+    var m = is_struct(e) && variable_struct_exists(e, "message") ? string(e.message) : string(e);
+    var st = "";
+    if (is_struct(e) && variable_struct_exists(e, "stacktrace") && is_array(e.stacktrace) && array_length(e.stacktrace) > 0)
+        st = string(e.stacktrace[0]);
+    var txt = where + ": " + m + (st != "" ? "  @ " + st : "");
+    global.__err_n += 1;
+    if (txt != global.__err_last) show_debug_message("[GML ERROR] " + txt);
+    global.__err_last = txt;
+    global.__err_t = current_time;
+}}
+
+/// Last caught error, bottom left of the GUI for 20 s (so a screenshot shows what went wrong).
+function __c_draw_err() {{
+    if (!variable_global_exists("__err_n") || global.__err_last == "") return;
+    if (current_time - global.__err_t > 20000) return;
+    var gw = display_get_gui_width(), gh = display_get_gui_height();
+    var txt = "ПОМИЛКА (" + string(global.__err_n) + "): " + global.__err_last;
+    var sc = max(0.35, gh / 1400);
+    var w = gw * 0.62 / sc;
+    var th = string_height_ext(txt, -1, w) * sc;
+    draw_set_alpha(0.75);
+    draw_set_colour(c_black);
+    draw_rectangle(0, gh - th - 12, gw * 0.62 + 12, gh, false);
+    draw_set_alpha(1);
+    draw_set_colour(c_red);
+    draw_set_halign(fa_left);
+    draw_set_valign(fa_top);
+    draw_text_ext_transformed(6, gh - th - 6, txt, -1, w, sc, sc, 0);
+    draw_set_colour(c_white);
+}}
+
 /// In-app purchases are not available in this port.
 function __c_iap_acquire(product, payload) {{
     show_debug_message("[compat] iap_acquire(" + string(product) + ") ignored");
@@ -776,8 +831,11 @@ for o in objects:
                 fname = f"{EVENT_FILE[etype]}_{sub}.gml"
                 events.append({"$GMEvent": "v1", "%Name": "", "collisionObjectId": None, "eventNum": sub,
                                "eventType": etype, "isDnD": False, "name": "", "resourceType": "GMEvent", "resourceVersion": "2.0"})
+            code = guard(code, f"{name} {fname[:-4]}")
             if etype == 0:
                 code = "__compat_init();\n" + code
+            if name == "G" and etype == 8 and sub == 64:
+                code += "\n__c_draw_err();\n"
             write(f"objects/{name}/{fname}", code)
     data = {
         "$GMObject": "",
@@ -821,7 +879,7 @@ for r in rooms:
     bg = r["BackgroundColor"] & 0xFFFFFFFF
     has_cc = bool(r.get("CreationCodeId"))
     if has_cc:
-        write(f"rooms/{name}/RoomCreationCode.gml", "__compat_init();\n" + transform(read_code(r["CreationCodeId"])))
+        write(f"rooms/{name}/RoomCreationCode.gml", "__compat_init();\n" + guard(transform(read_code(r["CreationCodeId"])), f"{name} creation code"))
     data = {
         "$GMRoom": "v1",
         "%Name": name,
@@ -911,8 +969,8 @@ ICONS = {
     "iphone_spotlight_80": ("spotlight/iphone_80.png", 80), "itunes_artwork_1024": ("itunes/itunes_1024.png", 1024),
 }
 ios = {"$GMiOSOptions": "v1", "%Name": "iOS", "name": "iOS", "option_ios_build_number": 0,
-       "option_ios_bundle_name": "com.maxgyric.pigsrevenge2", "option_ios_defer_home_indicator": False,
-       "option_ios_devices": 2, "option_ios_display_name": "Pigs Revenge 2", "option_ios_enable_broadcast": False,
+       "option_ios_bundle_name": os.environ.get("PR2_BUNDLE_ID", "com.maxgyric.pigsrevenge2"), "option_ios_defer_home_indicator": False,
+       "option_ios_devices": 2, "option_ios_display_name": os.environ.get("PR2_DISPLAY_NAME", "Pigs Revenge 2"), "option_ios_enable_broadcast": False,
        "option_ios_half_ipad1_textures": False}
 for key, (rel, size) in ICONS.items():
     p = os.path.join(OUT, "options", "ios", "icons", rel)
