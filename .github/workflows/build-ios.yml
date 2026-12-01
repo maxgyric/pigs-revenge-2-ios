@@ -1,8 +1,7 @@
 name: Build iOS (.ipa)
 
-# The GameMaker project is generated here from the encrypted export (branch export-enc, see decompile.yml)
-# and never committed: the game data holds private content. The .ipa is published only inside a
-# password-protected 7z (password = secret GURT_DATA_KEY), on the release "gurt-latest".
+# The GameMaker project is generated here from the export (branch export, see decompile.yml) with
+# tools/convert.py; the unsigned .ipa goes to the release "gurt-latest".
 
 on:
   workflow_dispatch:
@@ -33,18 +32,13 @@ jobs:
         with:
           ref: main
 
-      - name: Decrypt the export
-        env:
-          GURT_DATA_KEY: ${{ secrets.GURT_DATA_KEY }}
+      - name: Fetch the export
         run: |
           set -euo pipefail
-          [ -n "$GURT_DATA_KEY" ] || { echo "::error::Add the repository secret GURT_DATA_KEY"; exit 1; }
-          git fetch -q --depth 1 origin export-enc
-          git show FETCH_HEAD:export.tar.gz.enc > "$RUNNER_TEMP/export.tar.gz.enc"
+          git fetch -q --depth 1 origin export
           echo "export from: $(git show FETCH_HEAD:SOURCE_COMMIT)"
           mkdir -p "$RUNNER_TEMP/export"
-          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:GURT_DATA_KEY \
-            -in "$RUNNER_TEMP/export.tar.gz.enc" | tar -xz -C "$RUNNER_TEMP/export"
+          git show FETCH_HEAD:export.tar.gz | tar -xz -C "$RUNNER_TEMP/export"
 
       - uses: actions/setup-python@v5
         with:
@@ -52,7 +46,7 @@ jobs:
 
       - name: Generate the GameMaker project
         run: |
-          pip install -q pillow py7zr
+          pip install -q pillow
           python3 -I tools/convert.py "$RUNNER_TEMP/export" data project
 
       # Licence: either the GameMaker access key (secret ACCESS_KEY), or the
@@ -142,22 +136,14 @@ jobs:
           (cd "$RUNNER_TEMP/ipa" && zip -qry "$GITHUB_WORKSPACE/PigsRevenge2.ipa" Payload)
           ls -la "$GITHUB_WORKSPACE/PigsRevenge2.ipa"
 
-      - name: Publish the encrypted .ipa (release gurt-latest)
+      - name: Publish the .ipa (release gurt-latest)
         env:
           GH_TOKEN: ${{ github.token }}
-          GURT_DATA_KEY: ${{ secrets.GURT_DATA_KEY }}
         run: |
           set -euo pipefail
-          python3 - <<'PY'
-          import os, py7zr
-          with py7zr.SevenZipFile("GurtRevenge-ios.7z", "w", password=os.environ["GURT_DATA_KEY"],
-                                  header_encryption=True) as z:
-              z.write("PigsRevenge2.ipa", "GurtRevenge.ipa")
-          PY
-          rm -f PigsRevenge2.ipa
-          ls -la GurtRevenge-ios.7z
+          mv PigsRevenge2.ipa GurtRevenge.ipa
           gh release delete gurt-latest --yes --cleanup-tag 2>/dev/null || true
-          gh release create gurt-latest GurtRevenge-ios.7z \
-            --title "Gurt Revenge (iOS, unsigned, encrypted)" \
-            --notes "Unsigned build from ${GITHUB_SHA}. Unpack with 7-Zip (password = GURT_DATA_KEY), install GurtRevenge.ipa with Sideloadly." \
+          gh release create gurt-latest GurtRevenge.ipa \
+            --title "Gurt Revenge (iOS, unsigned)" \
+            --notes "Unsigned build from ${GITHUB_SHA}. Install GurtRevenge.ipa with Sideloadly using your Apple ID." \
             --prerelease

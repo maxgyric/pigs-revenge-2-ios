@@ -1,16 +1,13 @@
 name: Decompile game data
 
-# The repository is public, but the game data holds private content (Gurt Revenge has real photos of friends).
-# So everything derived from it stays encrypted with the secret GURT_DATA_KEY:
-#   data/game.droid.enc  -> (this job) -> branch export-enc: export.tar.gz.enc
-# The export is never published in plain text (no artifacts, no plain branch).
+# data/game.droid -> (this job) -> branch export: export.tar.gz (code, sprites, sounds, metadata)
 
 on:
   workflow_dispatch:
   push:
     branches: [main]
     paths:
-      - "data/game.droid.enc"
+      - "data/game.droid"
       - "tools/ExportMeta.csx"
       - ".github/workflows/decompile.yml"
 
@@ -29,14 +26,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Decrypt game data
-        env:
-          GURT_DATA_KEY: ${{ secrets.GURT_DATA_KEY }}
+      - name: Copy game data
         run: |
-          [ -n "$GURT_DATA_KEY" ] || { echo "::error::Add the repository secret GURT_DATA_KEY"; exit 1; }
           mkdir -p "$RUNNER_TEMP/out"
-          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:GURT_DATA_KEY \
-            -in data/game.droid.enc -out "$RUNNER_TEMP/out/game.droid"
+          cp data/game.droid "$RUNNER_TEMP/out/game.droid"
           head -c 4 "$RUNNER_TEMP/out/game.droid" | grep -q FORM
 
       - uses: actions/setup-dotnet@v4
@@ -70,21 +63,17 @@ jobs:
           dotnet "$RUNNER_TEMP/utmtcli/UndertaleModCli.dll" load game.droid -v -s "$GITHUB_WORKSPACE/tools/ExportMeta.csx"
           ls dump meta | head
 
-      - name: Publish the encrypted export to branch export-enc
-        env:
-          GURT_DATA_KEY: ${{ secrets.GURT_DATA_KEY }}
+      - name: Publish the export to branch export
         run: |
           set -euo pipefail
           cd "$RUNNER_TEMP/out"
-          tar -czf export.tar.gz dump meta
           mkdir pub
-          openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -pass env:GURT_DATA_KEY \
-            -in export.tar.gz -out pub/export.tar.gz.enc
+          tar -czf pub/export.tar.gz dump meta
           echo "$GITHUB_SHA" > pub/SOURCE_COMMIT
           cd pub
-          git init -q -b export-enc
+          git init -q -b export
           git config user.name "github-actions[bot]"
           git config user.email "41898099+github-actions[bot]@users.noreply.github.com"
           git add -A
-          git commit -q -m "Encrypted export from ${GITHUB_SHA}"
-          git push -f "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}" export-enc
+          git commit -q -m "Export from ${GITHUB_SHA}"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}" export
